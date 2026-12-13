@@ -9,6 +9,8 @@ broke, token budgets as gates, a hidden holdout, and a known-bad set every judge
 npx skills add arm-pz/skill-eval-suite --skill skill-eval-suite
 ```
 
+Also on ClawHub: https://clawhub.ai/arm-pz/skills/skill-eval-suite
+
 ## Ask it things like
 
 - "Build an eval suite for my nightly SEO report."
