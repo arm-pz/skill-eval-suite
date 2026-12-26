@@ -407,6 +407,55 @@ with tempfile.TemporaryDirectory() as tmp:
            any("2,115 tokens per invocation of seo-check" in x for x in fl) and not any("seo-crawl" in x for x in fl)
            and any("peak context 2,500" in x for x in fl) and any("never-ran" in x for x in fl), fl)
 
+# ---------- grade ----------
+with tempfile.TemporaryDirectory() as tmp:
+    t = Path(tmp)
+    J = [{"type": "judge", "rubric": "right?"}]
+    jsonl(t / "s.jsonl", [{"id": "a", "tier": "real", "source": "x", "prompt": "do A", "checks": [{"type": "min_len", "value": 1}] + J},
+                          {"id": "b", "tier": "real", "source": "x", "prompt": "do B", "checks": J},
+                          {"id": "own", "tier": "author", "source": "x", "prompt": "do C", "checks": J}])
+    for d in ("t1", "kb/outputs", "kb/controls"):
+        (t / d).mkdir(parents=True)
+    (t / "t1/a.md").write_text("LIVE-A ```` tail")
+    (t / "t1/b.md").write_text("LIVE-B")
+    (t / "t1/own.md").write_text("LIVE-C")
+    jsonl(t / "kb/known-bad.jsonl", [{"id": "k1", "prompt": "do K", "why": "secret reason", "source": "x"}])
+    (t / "kb/outputs/k1.md").write_text("BAD-K")
+    (t / "kb/controls/k1.md").write_text("GOOD-K")
+    (t / "r.md").write_text("Rubric here")
+    args = ("grade.py", "pack", t / "s.jsonl", "--trial", t / "t1", "--rubric", t / "r.md", "--known-bad", t / "kb", "--out", t / "g")
+    code, out, err = run(*args)
+    batch = (t / "g/grader-1/batch-1.md").read_text()
+    expect("grade pack: one batch per grader, all answers in it", code == 0 and (t / "g/grader-2/batch-1.md").exists()
+           and all(x in batch for x in ("LIVE-A", "LIVE-B", "BAD-K", "GOOD-K", "Rubric here")), err)
+    expect("grade pack: nothing tells planted answers apart", not any(x in batch for x in ("secret reason", "k1", "known", "control", str(t))), batch)
+    expect("grade pack: an answer cannot close its fence", "`````\nLIVE-A" in batch, batch)
+    expect("grade pack: refuses a used folder", run(*args)[0] == 2)
+    key = json.loads((t / "g.key.json").read_text())["graders"]
+
+    def verdicts(wrong=()):
+        """Both graders right about planted answers and passing live ones, except (grader, kind or id)."""
+        for g, items in key.items():
+            v = {q: {"pass": (i["kind"] != "known_bad") != ((g, i["kind"]) in wrong or (g, i["id"]) in wrong), "label": "lost", "why": "w"}
+                 for q, i in items.items()}
+            (t / "g" / g / "batch-1.verdicts.json").write_text(json.dumps(v))
+        return run("grade.py", "read", t / "g")
+
+    expect("grade read: missing verdicts exit 2", run("grade.py", "read", t / "g")[0] == 2)
+    jp = t / "t1/judgments.json"
+    code, out, _ = verdicts({("grader-2", "known_bad")})
+    expect("grade read: a grader that passes a known bad is not trusted", code == 1 and "let through k1" in out and not jp.exists(), out)
+    code, out, _ = verdicts({("grader-1", "control")})
+    expect("grade read: a grader that fails a control is not trusted", code == 1 and "wrongly failed" in out and not jp.exists(), out)
+    code, out, _ = verdicts({("grader-1", "a"), ("grader-2", "a"), ("grader-1", "b")})
+    j = json.loads(jp.read_text())
+    expect("grade read: agreed verdicts land on the judge check", code == 0 and j["a#1"]["pass"] is False and j["a#1"]["by"] == "agent", j)
+    expect("grade read: a split and the author's case stay open", set(j) == {"a#1"} and "1 for a person" in out, (j, out))
+    fm = (t / "g/failures.md").read_text()
+    expect("grade read: failures grouped by label", "## lost (1)" in fm and "graders disagreed (1)" in fm, fm)
+    code, out, _ = run("score.py", t / "s.jsonl", t / "t1", "--out", t / "sc")
+    expect("grade to score: verdicts are read, open ones pend", len(json.loads((t / "sc.json").read_text())["pending"]) == 2, out)
+
 # ---------- traces ----------
 code, out, _ = run("traces.py", FIX / "session.jsonl")
 tr = json.loads(out)

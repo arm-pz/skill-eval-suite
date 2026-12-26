@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- `grade.py`: `pack` mixes live answers with known-bad outputs and their controls under neutral ids, in a different order per grader. `read` checks each grader on the planted answers first and writes `judgments.json` only if all are right. Answers the graders split on go to a person, and so do author-tier cases.
+- `references/improve.md`: how a failure becomes one proposed rewrite, what the pull request has to show, and what a pass costs. Steps 8 and 11 use both. Repeated lines are cut to make room.
+- First real run, on voice-to-brief (2026-12-24): two graders sorted all 48 planted wrong answers and all 48 right ones, 12 of each unseen until the last round. The skill passed 88 of 90 before and after, so the rewrite showed no overall gain. The run did show that the skill's own check script failed 24 of 79 correct answers.
+- `tests/test_scripts.py`: 71 checks, all passing.
+
 ## 0.4.0 — 2026-11-24
 
 - Pipeline gate checks for triage-and-PR loops, each reading a context file next to the suite: `triage_skips_open_pr` (duplicate PR work), `triage_trusted_source` (issues from non-owners without `pipeline-ok`), `diff_within_spec` (files outside the spec's Files list). `.diff` and `.patch` outputs are read.

@@ -18,6 +18,7 @@ Also on ClawHub: https://clawhub.ai/arm-pz/skills/skill-eval-suite
 - "Can we trust our LLM judge before we gate PRs on it?"
 - "Does this skill earn its tokens, or should we cut it?"
 - "My scheduled competitor check reported nonsense last night. Why?"
+- "Have a second AI grade this skill, and propose a fix for what it gets wrong."
 
 Not to be confused with EleutherAI's lm-evaluation-harness (benchmarks models) or hamelsmu/evals-skills
 (helps you build evals for an AI product); this one evaluates agent skills and loops. Sibling:
@@ -29,6 +30,8 @@ output is right, and `action-gate` lets it act only once this level's exit test 
 
 ## Built on
 
+- **Warp, "Building the self-improvement loop for software factories" (2026-12-23):** a second AI grades
+  runs, failures become one proposed rewrite, and rewrites replace old advice where they can.
 - **Uber Engineering, "How Uber Evals 1 Million Agent Skill Invocations a Month" (2026-11-23):**
   the suite mix (about 5% golden with tool mocks, 80% real prompts graded on trajectory, 15% judged by
   the author), a 70–90% target pass rate, blind with-versus-without ablation, cost per skill
@@ -65,6 +68,7 @@ evals/
 | `score.py` | scores trials (output, trajectory, token and pipeline-gate checks): pass rate per case, flaky cases, flips against the baseline, token bill and budget, `--hidden` holdout, `--expect-fail` known-bad, `--validate` mix and intents |
 | `intake.py` | candidate cases from real Claude Code sessions, papercut issues, and agent PRs people rejected or edited |
 | `ablation.py` | blind pairs for with-versus-without, win share with a 95% interval and noise band, trace stats per arm |
+| `grade.py` | mixes live answers with planted wrong and right ones for a blind second AI, and reports on the live ones only if every planted one was sorted correctly |
 | `traces.py` | condenses a session or log: tool calls, errors, denials, ending, final text, secrets masked; tokens for the run, per skill invocation, for subagents, and the peak context |
 
 `score.py` exits 0 on pass, 1 when blocked (a critical case failed a trial, a golden case broke, or a
@@ -80,9 +84,10 @@ second clear loss in a row), and 2 when verdicts or trials are missing. It never
 ## Status
 
 `SKILL.md` passes tune-skill's `check_skill.py` (0 FAIL, 0 WARN) and `--lint` (3 of 3).
-`python -I tests/test_scripts.py` runs 60 checks, all passing; `traces.py` and the trajectory checks
+`python -I tests/test_scripts.py` runs 71 checks, all passing; `traces.py` and the trajectory checks
 were also run on a real Claude Code session. Trigger cases in `tests/test-cases.md` were judged by hand.
-The skill has not yet been run end to end on a real loop.
+The grading steps (8 and 11) were run on one real skill, voice-to-brief, on 2026-12-24. The rest has not
+yet been run end to end on a real loop.
 
 ## License
 
